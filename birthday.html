@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Happy Birthday, My Love ♡</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Pinyon+Script&family=Caveat:wght@500;700&family=Jost:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="birthday.css" />
+</head>
+<body class="locked">
+
+  <canvas id="confetti"></canvas>
+  <div id="sparkles" aria-hidden="true"></div>
+
+  <!-- ============ INTRO / ENVELOPE ============ -->
+  <section id="intro">
+    <p class="intro-kicker">a little something for you</p>
+    <div class="envelope" id="envelope" role="button" tabindex="0" aria-label="Open the envelope">
+      <div class="env-back"></div>
+      <div class="env-card">
+        <span class="script">for you</span>
+        <span class="tiny">open me ♡</span>
+      </div>
+      <div class="env-front"></div>
+      <div class="env-flap"></div>
+      <div class="seal">♡</div>
+    </div>
+    <p class="intro-hint">tap the envelope</p>
+  </section>
+
+  <!-- sticky nav -->
+  <nav id="nav">
+    <a href="#letter">💌 letter</a>
+    <a href="#wish">🎂 wish</a>
+    <a href="#gallery">📸 photos</a>
+    <a href="#balloons">🎈 balloons</a>
+    <a href="#gift">🎁 gift</a>
+  </nav>
+
+  <button id="musicBtn" class="music-btn" aria-label="Toggle music" title="music"><span class="note">♪</span></button>
+
+  <main id="main">
+
+    <!-- ============ HERO ============ -->
+    <section class="hero" id="hero">
+      <div class="balloon-sky" aria-hidden="true">
+        <span class="bl b1"></span><span class="bl b2"></span><span class="bl b3"></span>
+        <span class="bl b4"></span><span class="bl b5"></span><span class="bl b6"></span>
+      </div>
+      <div class="hero-text">
+        <p class="kicker reveal">it's your day (a little late, but still yours)</p>
+        <h1>
+          <span class="script big" id="heroTitle">Happy Birthday,</span>
+          <span class="serif reveal d2">my love</span>
+        </h1>
+        <p class="sub reveal d3">To the girl who makes every room feel softer and every day feel brighter.</p>
+        <div class="hero-ctas reveal d4">
+          <a href="#letter" class="btn">💌 read my letter</a>
+          <a href="#wish" class="btn ghost">make a wish</a>
+        </div>
+      </div>
+      <div class="hero-photo reveal d2">
+        <div class="arch"><img data-img="dd15" alt="You, glowing" /></div>
+        <div class="arch-ring"></div>
+        <span class="float-tag">birthday girl ✦</span>
+      </div>
+      <a href="#letter" class="scroll-cue" aria-label="Scroll to letter">
+        <span>your letter is waiting</span><i>↓</i>
+      </a>
+    </section>
+
+    <!-- ============ LETTER ============ -->
+    <section class="letter-sec" id="letter">
+      <h2 class="section-title reveal"><span class="script">A letter for you</span></h2>
+      <p class="section-sub reveal">I wrote this for you. Tap the envelope to open it.</p>
+
+      <div class="letter-stage reveal" id="letterStage">
+        <!-- big envelope -->
+        <div class="big-env" id="bigEnv" role="button" tabindex="0" aria-label="Open your letter">
+          <div class="be-back"></div>
+          <div class="be-paper-peek"><span>my love,</span></div>
+          <div class="be-front">
+            <span class="be-to script">for my love</span>
+            <span class="be-stamp">♡<small>12·2026</small></span>
+          </div>
+          <div class="be-flap"></div>
+          <div class="be-seal">♡</div>
+          <span class="be-hint">tap to open</span>
+        </div>
+
+        <!-- the letter itself -->
+        <article class="letter-paper" id="letterPaper" aria-live="polite">
+          <span class="pressed-flower" aria-hidden="true">✿</span>
+          <div class="letter-body" id="letterBody"></div>
+          <div class="letter-controls">
+            <button class="link-btn" id="skipBtn">show the whole letter</button>
+            <button class="link-btn" id="replayBtn" hidden>read it again ↺</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============ CAKE ============ -->
+    <section class="wish" id="wish">
+      <h2 class="section-title reveal"><span class="script">Make a wish</span></h2>
+      <p class="section-sub reveal">Close your eyes, make a wish, then tap each candle, or use your mic and blow for real.</p>
+
+      <div class="cake-wrap reveal">
+        <div class="cake" id="cake">
+          <div class="candles" id="candles"></div>
+          <div class="tier tier-top"><div class="drip"></div><span class="cake-text">♡</span></div>
+          <div class="tier tier-mid"><div class="drip"></div></div>
+          <div class="tier tier-bot"><div class="drip"></div></div>
+          <div class="plate"></div>
+        </div>
+      </div>
+
+      <div class="wish-actions reveal">
+        <button class="btn ghost" id="micBtn">🎤 blow with mic</button>
+        <button class="btn ghost" id="relightBtn">relight candles</button>
+      </div>
+      <p class="wish-msg" id="wishMsg">Your wish is on its way. I hope every single one comes true ♡</p>
+    </section>
+
+    <!-- ============ GALLERY ============ -->
+    <section class="gallery-sec" id="gallery">
+      <h2 class="section-title reveal"><span class="script">The prettiest girl</span></h2>
+      <p class="section-sub reveal">Ten pictures, and you look perfect in every one of them.</p>
+      <div class="gallery" id="galleryGrid"></div>
+    </section>
+
+    <!-- ============ BALLOON POP ============ -->
+    <section class="balloon-sec" id="balloons">
+      <h2 class="section-title reveal"><span class="script">Pop the balloons</span></h2>
+      <p class="section-sub reveal">Each one has a little message from me inside.</p>
+      <div class="balloon-field reveal" id="balloonField"></div>
+      <p class="pop-count" id="popCount">0 / 8 popped</p>
+      <ul class="pop-notes" id="popNotes"></ul>
+    </section>
+
+    <!-- ============ GIFT ============ -->
+    <section class="gift-sec" id="gift">
+      <h2 class="section-title reveal"><span class="script">One more thing…</span></h2>
+      <p class="section-sub reveal">A few birthday coupons, valid forever. Tap the box.</p>
+      <div class="gift-box reveal" id="giftBox" role="button" tabindex="0" aria-label="Open the gift">
+        <div class="gift-lid"><div class="bow"><span></span><span></span></div></div>
+        <div class="gift-body"></div>
+      </div>
+      <div class="coupons" id="coupons"></div>
+    </section>
+
+    <!-- ============ FINALE (scratch card) ============ -->
+    <section class="finale" id="finale">
+      <div class="scratch-wrap reveal">
+        <div class="scratch-card" id="scratchCard">
+          <img data-img="dd18" alt="You in golden hour light" />
+          <canvas id="scratch"></canvas>
+          <span class="scratch-hint" id="scratchHint">scratch me ✦</span>
+        </div>
+      </div>
+      <div class="finale-text reveal">
+        <p class="kicker">last surprise</p>
+        <p class="script huge">I love you so much</p>
+        <p class="serif">Here's to more birthdays together, all of them. Happy birthday again, my love.</p>
+        <button class="btn" id="celebrateBtn">celebrate again ✦</button>
+      </div>
+    </section>
+
+    <footer>made with all my love, just for you ♡</footer>
+  </main>
+
+  <!-- lightbox -->
+  <div class="lightbox" id="lightbox">
+    <button class="lb-close" id="lbClose" aria-label="Close">×</button>
+    <button class="lb-nav prev" id="lbPrev" aria-label="Previous">‹</button>
+    <figure><img id="lbImg" alt="" /><figcaption id="lbCap"></figcaption></figure>
+    <button class="lb-nav next" id="lbNext" aria-label="Next">›</button>
+  </div>
+
+  <script src="birthday.js"></script>
+</body>
+</html>

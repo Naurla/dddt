@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3 Years of Knowing You ♡</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,700;1,9..144,400;1,9..144,600&family=Caveat:wght@400;600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="anniversary.css" />
+</head>
+<body class="locked">
+
+  <canvas id="fx"></canvas>
+
+  <!-- ============ INTRO ============ -->
+  <section id="intro">
+    <div class="intro-inner">
+      <p class="hand intro-small">hi babu, it's been…</p>
+      <div class="big-three"><span id="countUp">0</span></div>
+      <p class="intro-years">years of knowing each other</p>
+      <div class="intro-line">
+        <span>2023</span><i></i><span>2026</span>
+      </div>
+      <button class="btn" id="startBtn">open our scrapbook ♡</button>
+    </div>
+  </section>
+
+  <!-- nav -->
+  <nav id="nav">
+    <a href="#hero">us</a>
+    <a href="#letter">letter</a>
+    <a href="#memories">memories</a>
+    <a href="#booth">photobooth</a>
+    <a href="#games">games</a>
+    <a href="#ending">2027</a>
+  </nav>
+
+  <main>
+    <!-- ============ HERO ============ -->
+    <section id="hero" class="hero">
+      <div class="hero-text reveal">
+        <p class="stamp">since 2023</p>
+        <h1>Happy <em>3 years</em><br />of knowing each other,<br /><span class="hand big">babu</span></h1>
+        <p class="sub">Three years of you. I'm really grateful we've come this far, and I'm still choosing you every single day.</p>
+        <p class="counter" id="counter"></p>
+      </div>
+      <div class="hero-collage reveal">
+        <figure class="polaroid p-main"><span class="tape"></span><img data-img="dd4" alt="You" /><figcaption>my favorite face</figcaption></figure>
+        <figure class="polaroid p-side1"><span class="tape t2"></span><img data-img="dd20" alt="You being cute" /><figcaption>this one ♡</figcaption></figure>
+        <figure class="polaroid p-side2"><span class="tape"></span><img data-img="dd2" alt="You in olive" /><figcaption>cozy days</figcaption></figure>
+        <span class="doodle d1">♡</span><span class="doodle d2">✦</span><span class="doodle d3">✿</span>
+      </div>
+    </section>
+
+    <!-- ============ LETTER ============ -->
+    <section id="letter" class="letter-sec">
+      <h2 class="title reveal">a letter, from me to you</h2>
+      <div class="notebook reveal">
+        <div class="holes"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="page">
+          <p class="l-greet">Happy 3 years of knowing each other, babu,</p>
+          <p>I'm really grateful that we have come this far. I know I have made a lot of mistakes with you, and I'm still grateful that you are still choosing to be with me despite everything that happened this year.</p>
+          <p>I really appreciate that you are doing everything you can to make me understand. I apologize if sometimes it's hard to make me understand even the simplest stuff, but I hope you won't ever give up on making me understand.</p>
+          <p>I can really see in you that you have improved a lot these past months, and that really makes me happy. I'm really thankful that you have been by my side since 2023, and I'm really happy that this year ends and I'm still with you.</p>
+          <p>I'll do my best to earn your trust again, even if it seems hard. I don't wanna give up, and I hope you won't either.</p>
+          <p>And I know it was really bad timing that we had problems before your exams, but I hope you'll manage to do your best and pass all your exams, even the minor ones. I hope you can defend your thesis, and that your friends will do that thing you shared with me before.</p>
+          <p>I'm really sorry for this year, and I hope 2027 will be our year. I love you so much. Happy 3-year anniversary of knowing each other, my love.</p>
+          <p class="l-sign">always yours,<br /><span id="signName">me</span> ♡</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ MEMORIES ============ -->
+    <section id="memories" class="mem-sec">
+      <h2 class="title reveal">little pieces of you</h2>
+      <p class="title-sub reveal">tap a photo to look closer</p>
+      <div class="wall" id="wall"></div>
+    </section>
+
+    <!-- ============ PHOTOBOOTH ============ -->
+    <section id="booth" class="booth-sec">
+      <h2 class="title reveal">our photobooth</h2>
+      <p class="title-sub reveal">4 shots, then save the strip ♡ go live on two screens, even miles apart</p>
+
+      <div class="mode-switch reveal" id="modeSwitch">
+        <button class="mode active" data-mode="live">📡 live · 2 screens</button>
+        <button class="mode" data-mode="ldr">💞 with their photos</button>
+        <button class="mode" data-mode="together">📍 same place</button>
+      </div>
+
+      <div class="live-panel reveal" id="livePanel">
+        <div class="live-head"><span class="live-dot off" id="liveDot"></span><span id="liveStatus">not connected yet</span></div>
+        <div class="live-actions">
+          <div class="live-box">
+            <p class="live-label">one of you</p>
+            <button class="btn small" id="createRoom">create a room</button>
+            <div class="invite" id="invite" hidden>
+              <span>room code</span>
+              <b id="roomCode">-----</b>
+              <button class="link-btn" id="copyLink">copy invite link</button>
+            </div>
+          </div>
+          <div class="live-or">or</div>
+          <div class="live-box">
+            <p class="live-label">the other one</p>
+            <div class="join-row">
+              <input id="joinCode" maxlength="6" placeholder="CODE" autocomplete="off" autocapitalize="characters" />
+              <button class="btn small" id="joinBtn">join</button>
+            </div>
+          </div>
+        </div>
+        <p class="live-note">You'll see each other live in the booth. Whoever presses start, the 3·2·1 runs on <b>both</b> screens at the same time, and you both get the same strip ♡</p>
+      </div>
+
+      <div class="ldr-panel reveal" id="ldrPanel">
+        <div class="ldr-info">
+          <p class="ldr-title">miles apart, same frame</p>
+          <p class="ldr-desc">Each shot puts <b>your camera</b> on the left and <b>their photo</b> on the right. Add up to 4 photos of your person (from your gallery), then smile.</p>
+        </div>
+        <div class="ldr-slots" id="ldrSlots"></div>
+        <label class="btn small upload-btn">＋ add their photos<input type="file" id="ldrUpload" accept="image/*" multiple hidden /></label>
+      </div>
+
+      <div class="booth reveal">
+        <div class="booth-cam">
+          <div class="booth-sign">PHOTO ✦ BOOTH</div>
+          <div class="screen" id="screen">
+            <video id="video" playsinline autoplay muted></video>
+            <div class="ldr-overlay" id="ldrOverlay">
+              <img id="ldrOverlayImg" alt="" />
+              <video id="remoteVideo" playsinline autoplay muted></video>
+              <span class="ldr-empty" id="ldrEmpty">add their photo ♡</span>
+            </div>
+            <span class="ldr-heart" aria-hidden="true">♡</span>
+            <div class="cam-off" id="camOff">
+              <p>📷</p>
+              <p>turn on the camera to start</p>
+              <button class="btn small" id="camBtn">turn on camera</button>
+              <button class="link-btn" id="noCamBtn">no camera? make a strip from our photos</button>
+            </div>
+            <div class="countdown" id="countdown"></div>
+            <div class="flash" id="flash"></div>
+            <div class="shot-dots" id="shotDots"><i></i><i></i><i></i><i></i></div>
+          </div>
+
+          <div class="controls">
+            <div class="ctrl-group">
+              <span class="ctrl-label">filter</span>
+              <div class="chips" id="filterChips">
+                <button class="chip active" data-f="none">natural</button>
+                <button class="chip" data-f="warm">warm</button>
+                <button class="chip" data-f="bw">b&amp;w</button>
+                <button class="chip" data-f="vintage">vintage</button>
+                <button class="chip" data-f="rosy">rosy</button>
+              </div>
+            </div>
+            <div class="ctrl-group">
+              <span class="ctrl-label">strip</span>
+              <div class="chips" id="frameChips">
+                <button class="swatch active" data-c="cream" style="--s:#f6efe3" aria-label="cream"></button>
+                <button class="swatch" data-c="cocoa" style="--s:#4b3027" aria-label="cocoa"></button>
+                <button class="swatch" data-c="olive" style="--s:#6d7350" aria-label="olive"></button>
+                <button class="swatch" data-c="rose" style="--s:#e7b7b2" aria-label="rose"></button>
+                <button class="swatch" data-c="plaid" style="--s:repeating-linear-gradient(45deg,#4b3027 0 6px,#e8dcc7 6px 12px)" aria-label="plaid"></button>
+              </div>
+            </div>
+            <label class="toggle"><input type="checkbox" id="stickerToggle" checked /> <span>cute stickers</span></label>
+            <button class="btn shoot" id="shootBtn" disabled>📸 start (3·2·1)</button>
+          </div>
+        </div>
+
+        <div class="booth-out">
+          <div class="strip-holder" id="stripHolder">
+            <p class="strip-empty">your strip will print here ↓</p>
+          </div>
+          <div class="out-actions">
+            <button class="btn small" id="downloadBtn" disabled>⬇ save strip</button>
+            <button class="btn small ghost" id="retakeBtn" disabled>retake</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ GAMES ============ -->
+    <section id="games" class="games-sec">
+      <h2 class="title reveal">couple games</h2>
+      <p class="title-sub reveal">play these together, no cheating</p>
+
+      <div class="tabs reveal" role="tablist">
+        <button class="tab active" data-tab="memory">🧩 memory match</button>
+        <button class="tab" data-tab="likely">👉 who's more likely</button>
+        <button class="tab" data-tab="questions">💌 love questions</button>
+        <button class="tab" data-tab="jar">🫙 2027 jar</button>
+      </div>
+
+      <!-- memory -->
+      <div class="panel active reveal" id="panel-memory">
+        <div class="game-head">
+          <span>moves: <b id="moves">0</b></span>
+          <span>pairs: <b id="pairs">0</b>/8</span>
+          <span>time: <b id="timer">0:00</b></span>
+          <button class="btn small ghost" id="memReset">shuffle</button>
+        </div>
+        <div class="mem-grid" id="memGrid"></div>
+        <p class="game-note" id="memWin"></p>
+      </div>
+
+      <!-- most likely -->
+      <div class="panel" id="panel-likely">
+        <div class="likely-card" id="likelyCard">
+          <p class="likely-top">who's more likely to…</p>
+          <p class="likely-q" id="likelyQ"></p>
+          <div class="likely-btns">
+            <button class="btn small" data-a="me">🙋‍♀️ me</button>
+            <button class="btn small" data-a="you">👉 you</button>
+            <button class="btn small" data-a="both">💞 both of us</button>
+          </div>
+          <p class="likely-count" id="likelyCount"></p>
+        </div>
+        <div class="tally">
+          <div><b id="tMe">0</b><span>her</span></div>
+          <div><b id="tBoth">0</b><span>both</span></div>
+          <div><b id="tYou">0</b><span>him</span></div>
+        </div>
+        <p class="game-note">answer from <em>her</em> side: "me" = her, "you" = him</p>
+      </div>
+
+      <!-- questions -->
+      <div class="panel" id="panel-questions">
+        <div class="q-cats" id="qCats">
+          <button class="chip active" data-cat="all">all</button>
+          <button class="chip" data-cat="sweet">sweet</button>
+          <button class="chip" data-cat="deep">deep</button>
+          <button class="chip" data-cat="fun">fun</button>
+          <button class="chip" data-cat="future">future</button>
+        </div>
+        <div class="q-card" id="qCard">
+          <div class="q-inner">
+            <div class="q-front"><span class="hand">tap to draw a card</span><span class="q-deco">♡</span></div>
+            <div class="q-back"><span class="q-cat" id="qCat"></span><p id="qText"></p><span class="q-num" id="qNum"></span></div>
+          </div>
+        </div>
+        <p class="game-note">take turns answering, both of you answer every card</p>
+      </div>
+
+      <!-- jar -->
+      <div class="panel" id="panel-jar">
+        <div class="jar-wrap">
+          <div class="jar-side">
+            <p class="jar-title">our 2027 jar</p>
+            <p class="jar-desc">Write a promise, a wish, or a date you want to do in 2027. Add as many as you want; they stay saved on this device.</p>
+            <form id="jarForm" class="jar-form">
+              <input id="jarInput" maxlength="120" placeholder="e.g. a beach day, just us two" autocomplete="off" />
+              <select id="jarWho">
+                <option value="from her">from her</option>
+                <option value="from him">from him</option>
+                <option value="from us">from us</option>
+              </select>
+              <button class="btn small" type="submit">drop it in ♡</button>
+            </form>
+            <div class="jar-actions">
+              <button class="btn small ghost" id="jarPick">pick one at random</button>
+              <button class="link-btn" id="jarClear">empty jar</button>
+            </div>
+            <p class="jar-picked" id="jarPicked"></p>
+          </div>
+          <div class="jar" id="jar">
+            <div class="jar-lid"></div>
+            <div class="jar-glass" id="jarGlass"><span class="jar-label">2027<br /><small>our year</small></span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ ENDING ============ -->
+    <section id="ending" class="ending">
+      <div class="end-photo reveal">
+        <figure class="polaroid tall"><span class="tape"></span><img data-img="dd18" alt="You in golden light" /><figcaption>end of 2026, still us</figcaption></figure>
+      </div>
+      <div class="end-text reveal">
+        <p class="hand end-small">goodbye 2026, hello…</p>
+        <h2 class="end-big">2027 is <em>our</em> year.</h2>
+        <p class="end-sub">I don't wanna give up, and I hope you won't either. I love you so much, babu.</p>
+        <div class="charm">
+          <span class="charm-icon">🍀</span>
+          <p><b>good luck charm</b><br />for every exam (even the minor ones) and your thesis defense. You've got this, and I'm cheering for you.</p>
+        </div>
+        <button class="btn" id="fireBtn">here's to us ✦</button>
+      </div>
+    </section>
+
+    <footer>3 years down, forever to go ♡</footer>
+  </main>
+
+  <!-- lightbox -->
+  <div class="lightbox" id="lightbox">
+    <button class="lb-close" id="lbClose" aria-label="Close">×</button>
+    <button class="lb-nav" id="lbPrev" aria-label="Previous">‹</button>
+    <figure class="polaroid lb-pol"><img id="lbImg" alt="" /><figcaption id="lbCap"></figcaption></figure>
+    <button class="lb-nav" id="lbNext" aria-label="Next">›</button>
+  </div>
+
+  <!-- PeerJS: connects your two browsers for the live photobooth -->
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+  <script src="anniversary.js"></script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>For You ♡</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,400&family=Caveat:wght@600&family=Jost:wght@400&display=swap" rel="stylesheet" />
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.5rem;padding:2rem;
+      font-family:'Jost',sans-serif;background:linear-gradient(135deg,#d6e4ea 0%,#f6efe3 100%);color:#4b3027}
+    h1{font-family:'Caveat',cursive;font-size:clamp(2.6rem,7vw,4rem);text-align:center}
+    .cards{display:flex;gap:1.8rem;flex-wrap:wrap;justify-content:center}
+    a{width:min(300px,85vw);text-decoration:none;color:inherit;background:#fffdf8;padding:14px 14px 0;
+      box-shadow:0 18px 40px rgba(47,33,27,.18);transition:transform .35s ease}
+    a:nth-child(1){transform:rotate(-3deg)} a:nth-child(2){transform:rotate(3deg)}
+    a:hover{transform:rotate(0) scale(1.04)}
+    a img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:#eee}
+    a span{display:block;text-align:center;font-family:'Cormorant Garamond',serif;font-style:italic;font-size:1.6rem;padding:.8rem 0 1rem}
+    a:nth-child(1) span{color:#6e1e2e}
+  </style>
+</head>
+<body>
+  <h1>two little gifts for you ♡</h1>
+  <div class="cards">
+    <a href="birthday.html"><img src="img/dd15.jpg" onerror="this.onerror=null;this.src='img/dd15.png'" alt="" style="object-position:30% center" /><span>happy birthday 🎂</span></a>
+    <a href="anniversary.html"><img src="img/dd4.jpg" onerror="this.onerror=null;this.src='img/dd4.png'" alt="" /><span>3 years of us 💌</span></a>
+  </div>
+</body>
+</html>
