@@ -155,6 +155,43 @@
                 <button class="chip" data-f="rosy">rosy</button>
               </div>
             </div>
+            <div class="props-box">
+              <div class="props-head"><span class="ctrl-label">props</span><span class="props-hint">they follow your face ♡ mix one of each</span><button class="link-btn" id="propsClear">clear all</button></div>
+              <div class="ctrl-group">
+                <span class="props-sub">head</span>
+                <div class="chips" data-prop-slot="head">
+                  <button class="chip active" data-p="none">none</button>
+                  <button class="chip" data-p="cat">🐱 cat ears</button>
+                  <button class="chip" data-p="bunny">🐰 bunny</button>
+                  <button class="chip" data-p="bear">🐻 bear</button>
+                  <button class="chip" data-p="puppy">🐶 puppy</button>
+                  <button class="chip" data-p="crown">👑 crown</button>
+                  <button class="chip" data-p="flowers">🌸 flowers</button>
+                  <button class="chip" data-p="halo">😇 halo</button>
+                  <button class="chip" data-p="devil">😈 horns</button>
+                </div>
+              </div>
+              <div class="ctrl-group">
+                <span class="props-sub">eyes</span>
+                <div class="chips" data-prop-slot="eyes">
+                  <button class="chip active" data-p="none">none</button>
+                  <button class="chip" data-p="mask">🎭 mask</button>
+                  <button class="chip" data-p="hearts">💗 heart glasses</button>
+                  <button class="chip" data-p="round">🤓 round glasses</button>
+                  <button class="chip" data-p="shades">😎 shades</button>
+                </div>
+              </div>
+              <div class="ctrl-group">
+                <span class="props-sub">face</span>
+                <div class="chips" data-prop-slot="face">
+                  <button class="chip active" data-p="none">none</button>
+                  <button class="chip" data-p="blush">😊 blush</button>
+                  <button class="chip" data-p="kitty">🐾 kitty nose</button>
+                  <button class="chip" data-p="stache">🥸 mustache</button>
+                  <button class="chip" data-p="clown">🔴 clown nose</button>
+                </div>
+              </div>
+            </div>
             <div class="ctrl-group">
               <span class="ctrl-label">strip</span>
               <div class="chips" id="frameChips">
@@ -303,6 +340,7 @@
 
   <!-- PeerJS: connects your two browsers for the live photobooth -->
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+  <script src="props.js"></script>
   <script src="anniversary.js"></script>
 </body>
 </html>

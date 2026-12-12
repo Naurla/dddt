@@ -227,6 +227,18 @@ section{padding:6.5rem 1.5rem;position:relative;scroll-margin-top:60px}
 .swatch.active{border-color:var(--rose);transform:scale(1.15)}
 .toggle{display:flex;align-items:center;gap:.5rem;font-size:.9rem;cursor:pointer}
 .toggle input{accent-color:var(--rose);width:18px;height:18px}
+/* face props */
+.props-box{display:flex;flex-direction:column;gap:.55rem;padding:.75rem .85rem;border-radius:14px;background:rgba(246,239,227,.06);border:1.5px dashed rgba(231,183,178,.35)}
+.props-head{display:flex;align-items:baseline;gap:.7rem;flex-wrap:wrap}
+.props-head .ctrl-label{width:auto}
+.props-hint{font-size:.78rem;opacity:.7;flex:1}
+.props-head .link-btn{color:var(--rose);font-size:.8rem}
+.props-sub{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;opacity:.65;width:44px}
+.props-box .chip{font-size:.78rem;padding:.36rem .75rem}
+.props-layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.props-status{position:absolute;top:10px;left:50%;transform:translate(-50%,-6px);z-index:2;background:rgba(30,20,16,.78);color:var(--paper);
+  font-size:.82rem;padding:.4rem .9rem;border-radius:999px;opacity:0;transition:all .25s;pointer-events:none;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}
+.props-status.show{opacity:1;transform:translate(-50%,0)}
 .btn.shoot{background:var(--rose);color:var(--cocoa);border-color:var(--rose);box-shadow:4px 4px 0 #2b1c16;font-size:1.05rem;padding:1rem}
 
 /* mode switch + long distance */

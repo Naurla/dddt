@@ -262,6 +262,7 @@ document.querySelectorAll("#filterChips .chip").forEach((b) => b.addEventListene
   const fc = filter === "none" ? "" : "f-" + filter;
   ldrOverlayImg.className = (ldrOverlayImg.classList.contains("has") ? "has " : "") + fc;
   const rv = document.getElementById("remoteVideo"); rv.className = (rv.classList.contains("has") ? "has " : "") + fc;
+  Props.setFilter(FILTERS[filter]);
 }));
 document.querySelectorAll("#frameChips .swatch").forEach((b) => b.addEventListener("click", () => {
   document.querySelectorAll("#frameChips .swatch").forEach((x) => x.classList.remove("active"));
@@ -321,11 +322,20 @@ function cover(x, src, srcW, srcH, dx, dy, dw, dh, mirror = false, yBias = .5) {
 function makeFrame(me, meW, meH, mirror, i) {
   const W = 800, H = 600, c = document.createElement("canvas"); c.width = W; c.height = H;
   const x = c.getContext("2d");
-  if (mode === "together") { cover(x, me, meW, meH, 0, 0, W, H, mirror, mirror ? .5 : .3); return c; }
+  const cam = me === video;   // props only go on live camera faces
+  if (mode === "together") {
+    cover(x, me, meW, meH, 0, 0, W, H, mirror, mirror ? .5 : .3);
+    if (cam) Props.drawOn(x, "local", meW, meH, 0, 0, W, H, mirror, .5, FILTERS[filter]);
+    return c;
+  }
   cover(x, me, meW, meH, 0, 0, W / 2, H, mirror, mirror ? .5 : .3);
+  if (cam) Props.drawOn(x, "local", meW, meH, 0, 0, W / 2, H, mirror, .5, FILTERS[filter]);
   const rv = document.getElementById("remoteVideo");
   const t = mode === "ldr" && theirs.length ? theirs[i % theirs.length] : null;
-  if (mode === "live" && rv.videoWidth) cover(x, rv, rv.videoWidth, rv.videoHeight, W / 2, 0, W / 2, H, true, .5);
+  if (mode === "live" && rv.videoWidth) {
+    cover(x, rv, rv.videoWidth, rv.videoHeight, W / 2, 0, W / 2, H, true, .5);
+    Props.drawOn(x, "remote", rv.videoWidth, rv.videoHeight, W / 2, 0, W / 2, H, true, .5, FILTERS[filter]);
+  }
   else if (t) cover(x, t, t.naturalWidth || t.width, t.naturalHeight || t.height, W / 2, 0, W / 2, H, false, .3);
   else {
     x.fillStyle = "#4b3027"; x.fillRect(W / 2, 0, W / 2, H);
@@ -708,6 +718,7 @@ function resetPeer() {
   try { if (peer) peer.destroy(); } catch (e) {}
   peer = conn = mediaCall = null;
   remoteVideo.srcObject = null; remoteVideo.classList.remove("has");
+  Props.clearRemote();
   showOverlay(0);
 }
 function libReady() {
@@ -717,7 +728,10 @@ function libReady() {
 function attachConn(c) {
   conn = c;
   c.on("open", () => { setStatus("connected 💞 waiting for video…", "wait"); });
-  c.on("data", (d) => { if (d && d.type === "start" && !busy) runShoot(); });
+  c.on("data", (d) => {
+    if (d && d.type === "start" && !busy) runShoot();
+    else if (d && d.type === "face") Props.onRemote(d);   // their face points + props
+  });
   c.on("close", onLost);
   c.on("error", () => {});
 }
@@ -734,7 +748,7 @@ function attachCall(c) {
   c.on("error", () => {});
 }
 function onLost() {
-  remoteVideo.srcObject = null; remoteVideo.classList.remove("has"); showOverlay(0);
+  remoteVideo.srcObject = null; remoteVideo.classList.remove("has"); Props.clearRemote(); showOverlay(0);
   setStatus("disconnected. create or join a room again", "off");
 }
 function onPeerError(err) {
@@ -797,5 +811,12 @@ if (invited) {
   setStatus("you've been invited 💌 tap join (allow the camera)", "wait");
   document.getElementById("startBtn").addEventListener("click", () => setTimeout(() => document.getElementById("booth").scrollIntoView({ behavior: "smooth" }), 900));
 }
+
+/* face props (ears, masks, glasses…), see props.js */
+Props.init({
+  video, remoteVideo, screen: screenEl,
+  getMode: () => mode,
+  send: (msg) => { if (conn && conn.open) { try { conn.send(msg); } catch (e) {} } },
+});
 
 setMode("live");
