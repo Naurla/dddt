@@ -274,20 +274,31 @@ document.querySelectorAll("#frameChips .swatch").forEach((b) => b.addEventListen
 }));
 stickerToggle.addEventListener("change", () => { if (raw.length === 4) scheduleRender(); });
 
-async function startCamera() {
-  if (stream) return true;
+const camAlive = () => stream && stream.getVideoTracks().some((t) => t.readyState === "live");
+async function startCamera(quiet) {
+  if (camAlive()) return true;
+  const old = stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
     video.srcObject = stream;
+    video.play().catch(() => {});
     camOff.classList.add("hidden");
     shootBtn.disabled = false;
+    if (old) { old.getTracks().forEach((t) => { try { t.stop(); } catch (e) {} }); swapCallTrack(); }
   } catch (e) {
+    if (quiet === true) return !!stream;
     alert("I couldn't open the camera 🥺\nAllow camera access when the browser asks (the site must be opened from a https:// link or Live Server), or tap 'make a strip from our photos'.");
     return false;
   }
   return true;
 }
-document.getElementById("camBtn").addEventListener("click", startCamera);
+/* new camera track → send it on the call that's already running */
+function swapCallTrack() {
+  const pc = typeof mediaCall !== "undefined" && mediaCall && mediaCall.peerConnection, t = stream && stream.getVideoTracks()[0];
+  if (!pc || !t) return;
+  pc.getSenders().forEach((s) => { if (s.track && s.track.kind === "video") s.replaceTrack(t).catch(() => {}); });
+}
+document.getElementById("camBtn").addEventListener("click", () => startCamera());
 
 /* shutter click via Web Audio */
 let actx;
@@ -846,6 +857,9 @@ const liveStatus = document.getElementById("liveStatus"), liveDot = document.get
 const inviteBox = document.getElementById("invite"), roomCodeEl = document.getElementById("roomCode");
 const joinInput = document.getElementById("joinCode");
 let peer = null, conn = null, mediaCall = null, roomCode = "";
+let isHost = false, hostReady = false, reopenTimer = null;   // host = the one who created the room
+let linked = false, joinTimer = null, joinTries = 0;          // joiner keeps retrying while the room is away
+const JOIN_MAX_TRIES = 40;                                     // ~2 minutes of waiting for the room
 
 function setStatus(txt, state) { liveStatus.textContent = txt; liveDot.className = "live-dot " + state; }
 const liveConnected = () => conn && conn.open && remoteVideo.srcObject;
@@ -857,11 +871,14 @@ async function iceConfig() {
   }
   return { iceServers: servers };
 }
+function clearTimers() { clearTimeout(reopenTimer); reopenTimer = null; clearTimeout(joinTimer); joinTimer = null; }
 function resetPeer() {
-  try { if (mediaCall) mediaCall.close(); } catch (e) {}
-  try { if (conn) conn.close(); } catch (e) {}
-  try { if (peer) peer.destroy(); } catch (e) {}
-  peer = conn = mediaCall = null;
+  clearTimers();
+  const c = conn, m = mediaCall, p = peer;
+  peer = conn = mediaCall = null; linked = false; hostReady = false;
+  try { if (m) m.close(); } catch (e) {}
+  try { if (c) c.close(); } catch (e) {}
+  try { if (p) p.destroy(); } catch (e) {}
   remoteVideo.srcObject = null; remoteVideo.classList.remove("has");
   Props.clearRemote();
   showOverlay(0);
@@ -870,84 +887,171 @@ function libReady() {
   if (typeof Peer === "undefined") { setStatus("couldn't load the live connection, check your internet and refresh", "off"); return false; }
   return true;
 }
+/* a newer connection always wins (e.g. they refreshed or rejoined), the old one is dropped quietly */
 function attachConn(c) {
-  conn = c;
-  c.on("open", () => { setStatus("connected 💞 waiting for video…", "wait"); });
-  c.on("data", (d) => {
-    if (d && d.type === "start" && !busy) runShoot();
-    else if (d && d.type === "face") Props.onRemote(d);
-    else if (d && d.type === "shot") onRemoteShot(d);      // their sharp photo for the strip   // their face points + props
+  const old = conn; conn = c;
+  if (old && old !== c) { try { old.close(); } catch (e) {} }
+  c.on("open", () => {
+    if (conn !== c) return;
+    linked = true; clearTimeout(joinTimer); joinTimer = null;
+    if (!remoteVideo.srcObject) setStatus("connected 💞 waiting for video…", "wait");
   });
-  c.on("close", onLost);
+  c.on("data", (d) => {
+    if (conn !== c) return;
+    if (d && d.type === "start" && !busy) runShoot();
+    else if (d && d.type === "face") Props.onRemote(d);    // their face points + props
+    else if (d && d.type === "shot") onRemoteShot(d);      // their sharp photo for the strip
+  });
+  c.on("close", () => { if (conn === c) onLost(); });
   c.on("error", () => {});
 }
 function attachCall(c) {
-  mediaCall = c;
+  const old = mediaCall; mediaCall = c;
+  if (old && old !== c) { try { old.close(); } catch (e) {} }
   c.on("stream", (s) => {
+    if (mediaCall !== c) return;
+    linked = true; clearTimeout(joinTimer); joinTimer = null;
     remoteVideo.srcObject = s; remoteVideo.classList.add("has");
     remoteVideo.play().catch(() => {});
     showOverlay(0);
     setStatus("connected 💞 you can see each other. press start together!", "on");
     confetti(80, innerWidth / 2, innerHeight / 3);
   });
-  c.on("close", onLost);
+  c.on("close", () => { if (mediaCall === c) onLost(); });
   c.on("error", () => {});
 }
 function onLost() {
+  const was = linked; linked = false;
   remoteVideo.srcObject = null; remoteVideo.classList.remove("has"); Props.clearRemote(); showOverlay(0);
-  setStatus("disconnected. create or join a room again", "off");
+  if (!peer || !was) return;
+  if (isHost) setStatus("they got disconnected 🥺 the room is still open, they can join again with code " + roomCode, "wait");
+  else { setStatus("lost them 🥺 trying to reconnect…", "wait"); joinTries = 0; scheduleDial(2000); }
 }
-function onPeerError(err) {
+function onPeerError(err, p) {
+  if (p && p !== peer) return;                  // an old peer we already replaced
   const t = err && err.type;
+  // ---- host: keep the SAME code alive, never swap it for a new one after it was shared ----
+  if (isHost) {
+    if (t === "unavailable-id" && !hostReady) { roomCode = makeCode(); openHostPeer(); return; }   // real clash on a brand-new code
+    if (hostReady && (t === "unavailable-id" || t === "network" || t === "server-error" || t === "socket-error" || t === "socket-closed" || t === "disconnected")) {
+      setStatus("reopening room " + roomCode + "… keep this page open ♡", "wait");
+      scheduleReopen(2500);
+      return;
+    }
+  }
+  // ---- joiner: the room might just be away for a moment (they switched apps), keep trying ----
+  if (!isHost && t === "peer-unavailable") {
+    if (joinTries < JOIN_MAX_TRIES) {
+      setStatus("waiting for room " + roomCode + " to open… ask them to keep the booth page open ♡", "wait");
+      scheduleDial(3000);
+    } else setStatus("room not found 🥺 check the code, or ask them to create the room again", "off");
+    return;
+  }
   if (t === "peer-unavailable") setStatus("room not found 🥺 check the code, or ask them to create the room again", "off");
-  else if (t === "unavailable-id") createRoom();                       // code already taken, make a new one
   else if (t === "network" || t === "server-error" || t === "socket-error" || t === "socket-closed") setStatus("can't reach the connection server. check your internet and try again", "off");
-  else if (t === "browser-incompatible") setStatus("this browser can't do live mode, try Chrome or Safari", "off");
+  else if (t === "browser-incompatible") setStatus("this browser can't do live mode, try Chrome or Safari (not inside Messenger)", "off");
   else setStatus("connection problem (" + t + "), try again", "off");
 }
 
+/* ---------- the one who creates the room ---------- */
 async function createRoom() {
   if (!libReady()) return;
   if (!(await startCamera())) return;
   resetPeer();
+  isHost = true; hostReady = false;
   roomCode = makeCode();
   setStatus("creating your room…", "wait");
-  peer = new Peer(ROOM_PREFIX + roomCode, { config: await iceConfig(), debug: 1 });
-  peer.on("open", () => {
-    roomCodeEl.textContent = roomCode; inviteBox.hidden = false;
-    setStatus("room ready! send the code or invite link, then wait here ♡", "wait");
-  });
-  peer.on("connection", (c) => { if (conn && conn.open) { c.close(); return; } attachConn(c); });
-  peer.on("call", (c) => { c.answer(stream); attachCall(c); });
-  peer.on("disconnected", () => { try { peer.reconnect(); } catch (e) {} });
-  peer.on("error", onPeerError);
+  await openHostPeer();
 }
+async function openHostPeer() {
+  const cfg = await iceConfig();
+  if (!isHost) return;
+  try { if (peer && !peer.destroyed) peer.destroy(); } catch (e) {}
+  const p = new Peer(ROOM_PREFIX + roomCode, { config: cfg, debug: 1 });
+  peer = p;
+  p.on("open", () => {
+    if (peer !== p) return;
+    clearTimeout(reopenTimer); reopenTimer = null;
+    const first = !hostReady; hostReady = true;
+    roomCodeEl.textContent = roomCode; inviteBox.hidden = false;
+    if (liveConnected()) return;
+    setStatus(first ? "room ready! send the code or invite link, then come back to this page and wait ♡"
+                    : "room " + roomCode + " is open again ♡ they can join now", "wait");
+  });
+  p.on("connection", (c) => { if (peer === p) attachConn(c); });
+  p.on("call", async (c) => {
+    if (peer !== p) return;
+    await startCamera(true);                     // the phone may have turned the camera off while away
+    c.answer(stream); attachCall(c);
+  });
+  p.on("disconnected", () => { if (peer === p && hostReady) scheduleReopen(1500); });
+  p.on("error", (e) => onPeerError(e, p));
+}
+function scheduleReopen(ms) {
+  if (reopenTimer) return;
+  reopenTimer = setTimeout(() => { reopenTimer = null; reopenRoom(); }, ms);
+}
+/* put the room back on the server with the same code (after a phone went to the background etc.) */
+function reopenRoom() {
+  if (!isHost || !peer) return;
+  if (peer.destroyed) { openHostPeer(); return; }
+  if (peer.disconnected) {
+    try { peer.reconnect(); } catch (e) { openHostPeer(); return; }
+    scheduleReopen(4000);                        // check again; stops once "open" fires
+  }
+}
+
+/* ---------- the one who joins ---------- */
 async function joinRoom() {
   const code = joinInput.value.trim().toUpperCase();
   if (code.length < 4) { joinInput.focus(); setStatus("type the room code first", "off"); return; }
   if (!libReady()) return;
   if (!(await startCamera())) return;
   resetPeer();
+  isHost = false; joinTries = 0;
   roomCode = code; inviteBox.hidden = true;
   setStatus("joining room " + code + "…", "wait");
-  peer = new Peer({ config: await iceConfig(), debug: 1 });
-  peer.on("open", () => {
-    attachConn(peer.connect(ROOM_PREFIX + code, { reliable: true }));
-    attachCall(peer.call(ROOM_PREFIX + code, stream));
-    // if no video after 20s, it's probably the network blocking a direct connection
-    setTimeout(() => { if (!remoteVideo.srcObject && peer && !peer.destroyed) setStatus("still connecting… if this takes long, try Wi-Fi on both sides (or use 'with their photos')", "wait"); }, 20000);
-  });
-  peer.on("call", (c) => { c.answer(stream); attachCall(c); });
-  peer.on("error", onPeerError);
+  const p = new Peer({ config: await iceConfig(), debug: 1 });
+  peer = p;
+  p.on("open", () => { if (peer === p) dial(); });
+  p.on("call", async (c) => { if (peer !== p) return; await startCamera(true); c.answer(stream); attachCall(c); });
+  p.on("disconnected", () => { if (peer === p && !linked) { try { p.reconnect(); } catch (e) {} } });
+  p.on("error", (e) => onPeerError(e, p));
 }
+function dial() {
+  if (!peer || peer.destroyed || isHost) return;
+  if (peer.disconnected) { try { peer.reconnect(); } catch (e) {} scheduleDial(3000); return; }
+  joinTries++;
+  attachConn(peer.connect(ROOM_PREFIX + roomCode, { reliable: true }));
+  attachCall(peer.call(ROOM_PREFIX + roomCode, stream));
+  // if no video after 20s, it's probably the network blocking a direct connection
+  const p = peer, tries = joinTries;
+  setTimeout(() => { if (peer === p && !p.destroyed && joinTries === tries && !remoteVideo.srcObject) setStatus("still connecting… if this takes long, try Wi-Fi on both sides (or use 'with their photos')", "wait"); }, 20000);
+}
+function scheduleDial(ms) {
+  clearTimeout(joinTimer);
+  joinTimer = setTimeout(() => { joinTimer = null; if (!linked) dial(); }, ms);
+}
+
 document.getElementById("createRoom").addEventListener("click", createRoom);
 document.getElementById("joinBtn").addEventListener("click", joinRoom);
 joinInput.addEventListener("keydown", (e) => { if (e.key === "Enter") joinRoom(); });
 document.getElementById("copyLink").addEventListener("click", async () => {
   const link = `${location.origin}${location.pathname}?room=${roomCode}#booth`;
-  try { await navigator.clipboard.writeText(link); setStatus("invite link copied! send it to them ♡", "wait"); }
+  try { await navigator.clipboard.writeText(link); setStatus("invite link copied! send it, then come back here and wait ♡", "wait"); }
   catch (e) { prompt("Copy this link and send it:", link); }
 });
+
+/* phones pause the page when you switch to Messenger to send the code.
+   when the page is back: wake the camera and put the room back up with the same code */
+document.addEventListener("visibilitychange", async () => {
+  if (document.visibilityState !== "visible") return;
+  if (stream) { await startCamera(true); video.play().catch(() => {}); }
+  if (remoteVideo.srcObject) remoteVideo.play().catch(() => {});
+  if (isHost && peer && (peer.disconnected || peer.destroyed)) { clearTimeout(reopenTimer); reopenTimer = null; setStatus("reopening room " + roomCode + "…", "wait"); reopenRoom(); }
+  if (!isHost && peer && !linked && !joinTimer) { joinTries = Math.min(joinTries, JOIN_MAX_TRIES - 10); scheduleDial(500); }
+});
+addEventListener("pagehide", (e) => { if (!e.persisted) resetPeer(); });
 addEventListener("beforeunload", resetPeer);
 
 /* opened from an invite link? */

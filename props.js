@@ -30,6 +30,8 @@ const Props = (() => {
   let localFaces = [], localSeen = 0;
   let remoteFaces = [], remoteProps = {}, remoteAt = 0;
   let landmarker = null, loading = null, lastVT = -1, lastSend = 0, sentEmpty = true;
+  let vision = null, fileset = null, delegate = "GPU", triedCpu = false, switching = false;
+  let detectErrors = 0, emptySince = 0, lastDetect = 0;
   let opts = null, canvas = null, ctx = null, statusEl = null, drewLast = false;
 
   /* ---------------- face points ---------------- */
@@ -385,40 +387,71 @@ const Props = (() => {
 
   /* ---------------- face tracker ---------------- */
   function status(t) { if (!statusEl) return; statusEl.textContent = t || ""; statusEl.classList.toggle("show", !!t); }
+  const why = (e) => String((e && (e.message || e)) || "").slice(0, 60);
+  async function make(d) {
+    if (!vision) vision = await import(MP + "/vision_bundle.mjs");
+    if (!fileset) fileset = await vision.FilesetResolver.forVisionTasks(MP + "/wasm");
+    return vision.FaceLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: MODEL, delegate: d }, runningMode: "VIDEO", numFaces: 2,
+    });
+  }
   async function ensureModel() {
     if (landmarker) return landmarker;
     if (!loading) {
       loading = (async () => {
         status("loading props… ♡");
-        const { FaceLandmarker, FilesetResolver } = await import(MP + "/vision_bundle.mjs");
-        const fs = await FilesetResolver.forVisionTasks(MP + "/wasm");
-        const make = (delegate) => FaceLandmarker.createFromOptions(fs, {
-          baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: "VIDEO", numFaces: 2,
-        });
-        try { landmarker = await make("GPU"); } catch (e) { landmarker = await make("CPU"); }
+        try { landmarker = await make("GPU"); delegate = "GPU"; }
+        catch (e) { landmarker = await make("CPU"); delegate = "CPU"; triedCpu = true; }
+        detectErrors = 0; emptySince = 0; lastVT = -1;
         status("");
         return landmarker;
       })();
-      loading.catch(() => { loading = null; status("couldn't load the props 🥺 check your internet and pick one again"); setTimeout(() => status(""), 4000); });
+      loading.catch((e) => { loading = null; status("couldn't load the props 🥺 " + why(e)); setTimeout(() => status(""), 6000); });
     }
     return loading;
+  }
+  /* some phones (lots of iPhones, some Androids) "load" the GPU version fine
+     but then it errors or never finds a face → switch to the slower CPU version */
+  async function fallbackToCpu(err) {
+    if (switching) return;
+    if (triedCpu) {
+      if (err) { status("props can't run in this browser 🥺 try Chrome or Safari (not inside Messenger)"); setTimeout(() => status(""), 6000); }
+      return;
+    }
+    triedCpu = true; switching = true;
+    status("loading props (safe mode)… ♡");
+    try {
+      const old = landmarker;
+      landmarker = await make("CPU"); delegate = "CPU";
+      try { old && old.close(); } catch (e) {}
+      detectErrors = 0; emptySince = 0; lastVT = -1;
+      status("");
+    } catch (e) { status("couldn't start the props 🥺 " + why(e)); setTimeout(() => status(""), 6000); }
+    switching = false;
   }
   const hasMine = () => Object.keys(mine).length > 0;
 
   function detect() {
     const v = opts.video;
-    if (!landmarker || !hasMine() || v.readyState < 2 || !v.videoWidth) return;
-    if (v.currentTime === lastVT) return;
-    lastVT = v.currentTime;
+    if (!landmarker || switching || !hasMine() || v.readyState < 2 || !v.videoWidth || v.paused) return;
+    const now = performance.now();
+    if (delegate === "CPU" && now - lastDetect < 66) return;     // ~15 fps is plenty on the CPU
+    if (v.currentTime === lastVT && now - lastDetect < 250) return;
+    lastVT = v.currentTime; lastDetect = now;
     let res;
-    try { res = landmarker.detectForVideo(v, performance.now()); } catch (e) { return; }
+    try { res = landmarker.detectForVideo(v, now); detectErrors = 0; }
+    catch (e) { if (++detectErrors >= 3) fallbackToCpu(e); return; }
     const lms = (res && res.faceLandmarks) || [];
     if (lms.length) {
       // keep faces in a stable left→right order so smoothing doesn't swap them
       const found = lms.map(extract).sort((a, b) => a.top[0] - b.top[0]);
       localFaces = found.map((f, i) => smooth(f, localFaces.length === found.length ? localFaces[i] : null));
-      localSeen = performance.now();
-    } else if (performance.now() - localSeen > 300) localFaces = [];
+      localSeen = now; emptySince = 0;
+    } else {
+      if (!emptySince) emptySince = now;
+      if (delegate === "GPU" && !triedCpu && now - emptySince > 3500) fallbackToCpu();
+      if (now - localSeen > 300) localFaces = [];
+    }
   }
 
   function rectIn(el, ref) {
@@ -469,7 +502,7 @@ const Props = (() => {
         group.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
         b.classList.add("active");
         const p = b.dataset.p;
-        if (p && p !== "none") { mine[slot] = p; ensureModel().catch(() => {}); }
+        if (p && p !== "none") { mine[slot] = p; emptySince = 0; ensureModel().catch(() => {}); }
         else delete mine[slot];
         if (!hasMine()) localFaces = [];
       }));
