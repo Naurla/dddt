@@ -12,6 +12,8 @@ const CONFIG = {
   // to help it connect on mobile data. Leave "" to skip.
   turnCredentialsUrl: "",
   stripSub: "since 2023 · 12.2026",
+  // little handwritten captions under the 4 polaroids on the phone wallpaper
+  wallCaptions: ["us ♡", "3 years", "still choosing you", "2027 is ours"],
   // memory wall: file name (inside img/) + caption. Order = order on the page.
   photos: [
     { img: "dd4",  cap: "my favorite face" },
@@ -192,7 +194,7 @@ const THEMES = {
   rose:  { bg: "#e7b7b2", ink: "#4b3027", accent: "#fffdf8" },
   plaid: { bg: "plaid", ink: "#fffdf8", accent: "#e7b7b2" },
 };
-let filter = "none", theme = "cream", shots = [], stream = null, busy = false, lastCanvas = null, lastSource = "cam";
+let filter = "none", theme = "cream", stream = null, busy = false, lastSource = "cam";
 let mode = "live";                // "live" = 2 screens | "ldr" = their photos | "together" = same place
 let theirs = [];                  // their photos for long-distance mode (Image objects)
 const screenEl = document.getElementById("screen");
@@ -263,18 +265,19 @@ document.querySelectorAll("#filterChips .chip").forEach((b) => b.addEventListene
   ldrOverlayImg.className = (ldrOverlayImg.classList.contains("has") ? "has " : "") + fc;
   const rv = document.getElementById("remoteVideo"); rv.className = (rv.classList.contains("has") ? "has " : "") + fc;
   Props.setFilter(FILTERS[filter]);
+  if (raw.length === 4) scheduleRender();   // filter can change after shooting too
 }));
 document.querySelectorAll("#frameChips .swatch").forEach((b) => b.addEventListener("click", () => {
   document.querySelectorAll("#frameChips .swatch").forEach((x) => x.classList.remove("active"));
   b.classList.add("active"); theme = b.dataset.c;
-  if (shots.length === 4) renderStrip();   // re-color existing strip
+  if (raw.length === 4) scheduleRender();   // re-color existing strip
 }));
-stickerToggle.addEventListener("change", () => { if (shots.length === 4) renderStrip(); });
+stickerToggle.addEventListener("change", () => { if (raw.length === 4) scheduleRender(); });
 
 async function startCamera() {
   if (stream) return true;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
     video.srcObject = stream;
     camOff.classList.add("hidden");
     shootBtn.disabled = false;
@@ -308,44 +311,89 @@ function beep() {
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/* ===========================================================
+   SHOTS: high quality capture
+   Each shot keeps each person's picture separately at high res,
+   and the filter is added only when the strip/wallpaper is drawn,
+   so you can still change filter or color after shooting.
+   =========================================================== */
+const HALF_W = 900, HALF_H = 1350;     // one person's side of a split shot (2:3)
+const FULL_W = 1800, FULL_H = 1350;    // a whole "same place" shot (4:3)
+let raw = [];                          // per shot: { full, me, them, live }
+let remoteHi = [];                     // sharp copies of their side, sent from their screen (live mode)
+let outKind = "strip";                 // "strip" | "wall"
+let lastBlob = null, lastUrl = "", renderTimer = 0;
+
 /* draw src into a box with "cover" cropping; mirror for selfie camera */
 function cover(x, src, srcW, srcH, dx, dy, dw, dh, mirror = false, yBias = .5) {
   const r = dw / dh; let sw = srcW, sh = srcW / r;
   if (sh > srcH) { sh = srcH; sw = srcH * r; }
   const sx = (srcW - sw) / 2, sy = (srcH - sh) * yBias;
-  x.save(); x.filter = FILTERS[filter];
+  x.save(); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
   if (mirror) { x.translate(dx + dw, dy); x.scale(-1, 1); x.drawImage(src, sx, sy, sw, sh, 0, 0, dw, dh); }
   else x.drawImage(src, sx, sy, sw, sh, dx, dy, dw, dh);
   x.restore();
 }
-/* build one 800x600 frame. me = camera/video or image; i = shot index */
-function makeFrame(me, meW, meH, mirror, i) {
-  const W = 800, H = 600, c = document.createElement("canvas"); c.width = W; c.height = H;
+/* one person's picture as its own canvas (+ face props) */
+function snap(src, srcW, srcH, mirror, yBias, w, h, who) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
   const x = c.getContext("2d");
-  const cam = me === video;   // props only go on live camera faces
-  if (mode === "together") {
-    cover(x, me, meW, meH, 0, 0, W, H, mirror, mirror ? .5 : .3);
-    if (cam) Props.drawOn(x, "local", meW, meH, 0, 0, W, H, mirror, .5, FILTERS[filter]);
-    return c;
-  }
-  cover(x, me, meW, meH, 0, 0, W / 2, H, mirror, mirror ? .5 : .3);
-  if (cam) Props.drawOn(x, "local", meW, meH, 0, 0, W / 2, H, mirror, .5, FILTERS[filter]);
-  const rv = document.getElementById("remoteVideo");
+  cover(x, src, srcW, srcH, 0, 0, w, h, mirror, yBias);
+  if (who) Props.drawOn(x, who, srcW, srcH, 0, 0, w, h, mirror, yBias, "none");
+  return c;
+}
+/* capture shot i. me = camera video or a photo */
+function grab(me, meW, meH, mirror, i) {
+  const cam = me === video, yb = mirror ? .5 : .3;
+  if (mode === "together") return { full: true, me: snap(me, meW, meH, mirror, yb, FULL_W, FULL_H, cam && "local") };
+  const shot = { full: false, live: cam && mode === "live", them: null, me: snap(me, meW, meH, mirror, yb, HALF_W, HALF_H, cam && "local") };
   const t = mode === "ldr" && theirs.length ? theirs[i % theirs.length] : null;
-  if (mode === "live" && rv.videoWidth) {
-    cover(x, rv, rv.videoWidth, rv.videoHeight, W / 2, 0, W / 2, H, true, .5);
-    Props.drawOn(x, "remote", rv.videoWidth, rv.videoHeight, W / 2, 0, W / 2, H, true, .5, FILTERS[filter]);
-  }
-  else if (t) cover(x, t, t.naturalWidth || t.width, t.naturalHeight || t.height, W / 2, 0, W / 2, H, false, .3);
+  if (mode === "live" && remoteVideo.videoWidth) shot.them = snap(remoteVideo, remoteVideo.videoWidth, remoteVideo.videoHeight, true, .5, HALF_W, HALF_H, "remote");
+  else if (t) shot.them = snap(t, t.naturalWidth || t.width, t.naturalHeight || t.height, false, .3, HALF_W, HALF_H);
+  return shot;
+}
+/* draw shot i into a 4:3 box, with the chosen filter */
+function drawShot(x, i, dx, dy, dw, dh) {
+  const s = raw[i]; if (!s) return;
+  x.save();
+  x.beginPath(); x.rect(dx, dy, dw, dh); x.clip();
+  x.filter = FILTERS[filter];
+  if (s.full) { cover(x, s.me, s.me.width, s.me.height, dx, dy, dw, dh); x.restore(); return; }
+  const hw = dw / 2, k = dh / 600;
+  cover(x, s.me, s.me.width, s.me.height, dx, dy, hw, dh);
+  const them = (s.live && remoteHi[i]) || s.them;
+  if (them) cover(x, them, them.naturalWidth || them.width, them.naturalHeight || them.height, dx + hw, dy, hw, dh);
   else {
-    x.fillStyle = "#4b3027"; x.fillRect(W / 2, 0, W / 2, H);
-    x.fillStyle = "#e7b7b2"; x.font = "600 46px Caveat, cursive"; x.textAlign = "center"; x.fillText("missing you ♡", W * .75, H / 2 + 14);
+    x.filter = "none";
+    x.fillStyle = "#4b3027"; x.fillRect(dx + hw, dy, hw, dh);
+    x.fillStyle = "#e7b7b2"; x.font = `600 ${46 * k}px Caveat, cursive`; x.textAlign = "center"; x.textBaseline = "middle";
+    x.fillText("missing you ♡", dx + hw * 1.5, dy + dh / 2);
   }
   // divider + heart
-  x.fillStyle = "#fffdf8"; x.fillRect(W / 2 - 3, 0, 6, H);
-  x.beginPath(); x.arc(W / 2, H / 2, 26, 0, 7); x.fill();
-  x.fillStyle = "#c9776f"; x.font = "30px serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("♡", W / 2, H / 2 + 2);
-  return c;
+  x.filter = "none";
+  x.fillStyle = "#fffdf8"; x.fillRect(dx + hw - 3 * k, dy, 6 * k, dh);
+  x.beginPath(); x.arc(dx + hw, dy + dh / 2, 26 * k, 0, 7); x.fill();
+  x.fillStyle = "#c9776f"; x.font = `${30 * k}px serif`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("♡", dx + hw, dy + dh / 2 + 2 * k);
+  x.restore();
+}
+
+/* live mode: send my sharp side to them, receive theirs */
+function sendShot(i, canvas) {
+  if (!(conn && conn.open)) return;
+  canvas.toBlob(async (b) => {
+    if (!b) return;
+    try { conn.send({ type: "shot", i, img: await b.arrayBuffer() }); } catch (e) {}
+  }, "image/jpeg", .92);
+}
+function onRemoteShot(d) {
+  if (!d.img || typeof d.i !== "number") return;
+  const im = new Image();
+  im.onload = () => { remoteHi[d.i] = im; if (!busy && raw.length === 4 && raw[d.i] && raw[d.i].live) scheduleRender(); };
+  im.src = URL.createObjectURL(new Blob([d.img], { type: "image/jpeg" }));
+}
+async function waitForRemote(ms) {
+  const end = performance.now() + ms;
+  while (performance.now() < end && [0, 1, 2, 3].some((i) => !remoteHi[i])) await wait(150);
 }
 
 shootBtn.addEventListener("click", () => {
@@ -360,7 +408,7 @@ shootBtn.addEventListener("click", () => {
 async function runShoot() {
   if (busy) return;
   if (!stream) { const ok = await startCamera(); if (!ok) return; await wait(600); }
-  busy = true; shootBtn.disabled = true; shots = []; lastSource = "cam";
+  busy = true; shootBtn.disabled = true; raw = []; remoteHi = []; lastSource = "cam";
   dots.forEach((d) => d.classList.remove("done"));
   for (let s = 0; s < 4; s++) {
     showOverlay(s);
@@ -371,12 +419,15 @@ async function runShoot() {
     countdownEl.textContent = "";
     shutter();
     flashEl.classList.remove("on"); void flashEl.offsetWidth; flashEl.classList.add("on");
-    shots.push(makeFrame(video, video.videoWidth, video.videoHeight, true, s));
+    const shot = grab(video, video.videoWidth, video.videoHeight, true, s);
+    raw.push(shot);
+    if (shot.live) sendShot(s, shot.me);
     dots[s].classList.add("done");
     await wait(700);
   }
   showOverlay(0);
-  renderStrip(true);
+  if (raw.some((s) => s.live)) await waitForRemote(2500);   // wait a moment for their sharp photos
+  renderOut(true);
   busy = false; shootBtn.disabled = false;
 }
 
@@ -384,10 +435,10 @@ document.getElementById("noCamBtn").addEventListener("click", async () => {
   const pool = [...CONFIG.photos].sort(() => Math.random() - .5).slice(0, 4);
   try {
     const imgs = await Promise.all(pool.map((p) => loadImage(p.img)));
-    shots = imgs.map((im, i) => makeFrame(im, im.naturalWidth, im.naturalHeight, false, i));
-    lastSource = "photos";
+    raw = imgs.map((im, i) => grab(im, im.naturalWidth, im.naturalHeight, false, i));
+    remoteHi = []; lastSource = "photos";
     dots.forEach((d) => d.classList.add("done"));
-    renderStrip(true);
+    renderOut(true);
   } catch (e) { alert("Couldn't load the photos. Make sure the img folder is next to index.html."); }
 });
 
@@ -410,73 +461,167 @@ function drawSticker(x, cx, cy, size, kind, color) {
   x.restore();
 }
 
-async function renderStrip(animate = false) {
-  try { await document.fonts.ready; } catch (e) {}
-  const th = THEMES[theme];
-  const W = 600, pad = 36, fw = W - pad * 2, fh = fw * .75, gap = 22, top = 40, foot = 175;
-  const H = top + fh * 4 + gap * 3 + foot;
-  const c = document.createElement("canvas"); c.width = W; c.height = H;
-  const x = c.getContext("2d");
-  // background
+/* background in the chosen color (S = scale) */
+function paintBg(x, W, H, th, S) {
   if (th.bg === "plaid") {
     x.fillStyle = "#4b3027"; x.fillRect(0, 0, W, H);
     x.globalAlpha = .45;
-    for (let i = 0; i < W; i += 60) { x.fillStyle = "#e8dcc7"; x.fillRect(i, 0, 18, H); x.fillStyle = "#8a6a55"; x.fillRect(i + 30, 0, 4, H); }
-    for (let j = 0; j < H; j += 60) { x.fillStyle = "#e8dcc7"; x.fillRect(0, j, W, 18); x.fillStyle = "#8a6a55"; x.fillRect(0, j + 30, W, 4); }
+    for (let i = 0; i < W; i += 60 * S) { x.fillStyle = "#e8dcc7"; x.fillRect(i, 0, 18 * S, H); x.fillStyle = "#8a6a55"; x.fillRect(i + 30 * S, 0, 4 * S, H); }
+    for (let j = 0; j < H; j += 60 * S) { x.fillStyle = "#e8dcc7"; x.fillRect(0, j, W, 18 * S); x.fillStyle = "#8a6a55"; x.fillRect(0, j + 30 * S, W, 4 * S); }
     x.globalAlpha = 1;
   } else { x.fillStyle = th.bg; x.fillRect(0, 0, W, H); }
-  // photos
-  shots.forEach((s, i) => {
+}
+/* soft paper grain so flat colors don't look plastic */
+function grain(x, W, H, a = .05) {
+  const t = document.createElement("canvas"); t.width = t.height = 160;
+  const tx = t.getContext("2d"), d = tx.createImageData(160, 160);
+  for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
+  tx.putImageData(d, 0, 0);
+  x.save(); x.globalAlpha = a; x.globalCompositeOperation = "overlay"; x.fillStyle = x.createPattern(t, "repeat"); x.fillRect(0, 0, W, H); x.restore();
+}
+function seeded(n) { return () => { n |= 0; n = (n + 0x6D2B79F5) | 0; let t = Math.imul(n ^ (n >>> 15), 1 | n); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+/* classic 4-photo strip, 1200px wide (2x sharper than before) */
+function buildStrip() {
+  const S = 2, th = THEMES[theme];
+  const W = 600 * S, pad = 36 * S, fw = W - pad * 2, fh = fw * .75, gap = 22 * S, top = 40 * S, foot = 175 * S;
+  const H = top + fh * 4 + gap * 3 + foot;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  paintBg(x, W, H, th, S);
+  raw.forEach((s, i) => {
     const y = top + i * (fh + gap);
-    x.fillStyle = "rgba(0,0,0,.18)"; x.fillRect(pad + 4, y + 5, fw, fh);
-    x.fillStyle = "#fffdf8"; x.fillRect(pad - 6, y - 6, fw + 12, fh + 12);
-    x.drawImage(s, pad, y, fw, fh);
+    x.fillStyle = "rgba(0,0,0,.18)"; x.fillRect(pad + 4 * S, y + 5 * S, fw, fh);
+    x.fillStyle = "#fffdf8"; x.fillRect(pad - 6 * S, y - 6 * S, fw + 12 * S, fh + 12 * S);
+    drawShot(x, i, pad, y, fw, fh);
   });
-  // stickers
   if (stickerToggle.checked) {
     const kinds = ["heart", "star", "heart", "♡", "heart", "star", "✿", "heart"];
-    const spots = [[pad + 14, top + 10], [W - pad - 10, top + fh - 20], [pad + 6, top + fh * 2 + gap + 8], [W - pad - 22, top + fh + gap + 30],
-                   [W - pad - 16, top + (fh + gap) * 2 + 14], [pad + 18, top + (fh + gap) * 3 - 10], [W - pad - 24, top + (fh + gap) * 3 + fh - 40], [pad + 30, top + (fh + gap) * 3 + fh - 18]];
-    spots.forEach(([sx, sy], i) => drawSticker(x, sx, sy, 34 + (i % 3) * 8, kinds[i], i % 2 ? th.accent : "#c9776f"));
+    const spots = [[pad + 14 * S, top + 10 * S], [W - pad - 10 * S, top + fh - 20 * S], [pad + 6 * S, top + fh * 2 + gap + 8 * S], [W - pad - 22 * S, top + fh + gap + 30 * S],
+                   [W - pad - 16 * S, top + (fh + gap) * 2 + 14 * S], [pad + 18 * S, top + (fh + gap) * 3 - 10 * S], [W - pad - 24 * S, top + (fh + gap) * 3 + fh - 40 * S], [pad + 30 * S, top + (fh + gap) * 3 + fh - 18 * S]];
+    spots.forEach(([sx, sy], i) => drawSticker(x, sx, sy, (34 + (i % 3) * 8) * S, kinds[i], i % 2 ? th.accent : "#c9776f"));
   }
-  // footer text
   const fy = top + fh * 4 + gap * 3;
-  x.fillStyle = th.ink; x.textAlign = "center";
-  x.font = "700 64px Caveat, cursive";
-  x.fillText(CONFIG.stripTitle + " ♡", W / 2, fy + 85);
-  x.font = "500 20px 'DM Sans', sans-serif";
-  x.globalAlpha = .85; x.fillText(CONFIG.stripSub.toUpperCase().split("").join(" "), W / 2, fy + 128); x.globalAlpha = 1;
+  x.fillStyle = th.ink; x.textAlign = "center"; x.textBaseline = "alphabetic";
+  x.font = `700 ${64 * S}px Caveat, cursive`;
+  x.fillText(CONFIG.stripTitle + " ♡", W / 2, fy + 85 * S);
+  x.font = `500 ${20 * S}px 'DM Sans', sans-serif`;
+  x.globalAlpha = .85; x.fillText(CONFIG.stripSub.toUpperCase().split("").join(" "), W / 2, fy + 128 * S); x.globalAlpha = 1;
+  return c;
+}
 
-  lastCanvas = c;
-  let url;
-  try { url = c.toDataURL("image/png"); }
-  catch (e) {
-    // happens only when opening index.html directly from disk with "our photos" mode
+/* phone wallpaper: 1440 x 3120 (fits iPhone + Android). Top is kept clear for the lock-screen clock */
+function buildWall() {
+  const W = 1440, H = 3120, th = THEMES[theme], dark = th.bg === "#4b3027" || th.bg === "#6d7350" || th.bg === "plaid";
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  paintBg(x, W, H, th, 2.4);
+  // soft light in the middle + gentle vignette
+  let g = x.createRadialGradient(W / 2, H * .5, 80, W / 2, H * .5, H * .62);
+  g.addColorStop(0, "rgba(255,255,255,.16)"); g.addColorStop(1, "rgba(255,255,255,0)");
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  g = x.createRadialGradient(W / 2, H / 2, H * .35, W / 2, H / 2, H * .75);
+  g.addColorStop(0, "rgba(40,25,20,0)"); g.addColorStop(1, `rgba(40,25,20,${dark ? .35 : .14})`);
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  // tiny hearts + sparkles scattered in the background
+  const rnd = seeded(1212);
+  for (let i = 0; i < 46; i++) {
+    const sx = rnd() * W, sy = 260 + rnd() * (H - 360), sz = 18 + rnd() * 34;
+    x.globalAlpha = .14 + rnd() * .2;
+    drawSticker(x, sx, sy, sz, rnd() < .55 ? "heart" : "star", rnd() < .5 ? th.accent : (dark ? "#fffdf8" : "#c9776f"));
+  }
+  x.globalAlpha = 1;
+  grain(x, W, H, dark ? .06 : .045);
+
+  // 4 polaroids, staggered
+  const PW = 600, PH = 450, side = 30, bottom = 120, FW = PW + side * 2, FH = PH + side + bottom;
+  const spots = [[385, 1160, -5], [1055, 1450, 4], [385, 1905, 3], [1055, 2195, -4]];
+  const caps = CONFIG.wallCaptions || [];
+  raw.forEach((s, i) => {
+    const [cx, cy, deg] = spots[i];
+    x.save(); x.translate(cx, cy); x.rotate((deg * Math.PI) / 180);
+    x.shadowColor = "rgba(30,18,12,.38)"; x.shadowBlur = 46; x.shadowOffsetY = 20;
+    x.fillStyle = "#fffdf8"; x.fillRect(-FW / 2, -FH / 2, FW, FH);
+    x.shadowColor = "transparent";
+    drawShot(x, i, -PW / 2, -FH / 2 + side, PW, PH);
+    x.fillStyle = "rgba(0,0,0,.08)"; x.fillRect(-PW / 2, -FH / 2 + side, PW, 2);
+    if (caps[i]) {
+      x.fillStyle = "#4b3027"; x.font = "600 58px Caveat, cursive"; x.textAlign = "center"; x.textBaseline = "middle";
+      x.fillText(caps[i], 0, FH / 2 - bottom / 2 + 4);
+    }
+    // washi tape
+    x.save(); x.translate(i % 2 ? 150 : -150, -FH / 2 + 4); x.rotate(i % 2 ? .35 : -.35);
+    x.globalAlpha = .82; x.fillStyle = i % 2 ? "#e7b7b2" : "#efe2c9"; x.fillRect(-85, -24, 170, 48);
+    x.globalAlpha = .25; x.fillStyle = "#fff"; for (let k = -80; k < 85; k += 22) x.fillRect(k, -24, 8, 48);
+    x.restore();
+    x.restore();
+  });
+  if (stickerToggle.checked) {
+    [[700, 1050, "heart", 70], [90, 1560, "star", 64], [1360, 1830, "heart", 60], [715, 2060, "star", 56], [120, 2380, "heart", 58], [1330, 1180, "✿", 74]]
+      .forEach(([sx, sy, k, sz], i) => drawSticker(x, sx, sy, sz, k, i % 2 ? th.accent : "#c9776f"));
+  }
+  // title
+  x.fillStyle = th.ink; x.textAlign = "center"; x.textBaseline = "alphabetic";
+  x.font = "700 118px Caveat, cursive";
+  x.fillText(CONFIG.stripTitle + " ♡", W / 2, 2725);
+  x.font = "500 34px 'DM Sans', sans-serif"; x.globalAlpha = .8;
+  x.fillText(CONFIG.stripSub.toUpperCase().split("").join(" "), W / 2, 2800); x.globalAlpha = 1;
+  return c;
+}
+
+function scheduleRender() { clearTimeout(renderTimer); renderTimer = setTimeout(() => renderOut(false), 250); }
+async function renderOut(animate = false) {
+  if (raw.length < 4) return;
+  try { await document.fonts.ready; } catch (e) {}
+  const c = outKind === "wall" ? buildWall() : buildStrip();
+  let blob = null;
+  try { blob = await new Promise((res) => c.toBlob(res, "image/jpeg", .95)); } catch (e) { blob = null; }
+  if (!blob) {
+    // happens only when opening the html file straight from disk with "our photos" mode
     stripHolder.innerHTML = ""; c.style.width = "88%"; c.style.marginTop = "4px"; stripHolder.appendChild(c);
     downloadBtn.disabled = true; retakeBtn.disabled = false;
-    alert("Strip made! To save it as a picture, open the site with Live Server in VS Code (right-click index.html → Open with Live Server).");
+    if (animate) alert("Made it! To save it as a picture, open the site with Live Server in VS Code (right-click the html file → Open with Live Server).");
     return;
   }
+  lastBlob = blob;
+  if (lastUrl) URL.revokeObjectURL(lastUrl);
+  lastUrl = URL.createObjectURL(blob);
   stripHolder.innerHTML = "";
-  const img = new Image(); img.src = url; img.alt = "photobooth strip";
+  const img = new Image(); img.src = lastUrl; img.alt = outKind === "wall" ? "phone wallpaper" : "photobooth strip";
+  if (outKind === "wall") img.classList.add("wall");
   if (!animate) img.style.animation = "none";
   stripHolder.appendChild(img);
   downloadBtn.disabled = false; retakeBtn.disabled = false;
   if (animate) setTimeout(() => { const r = stripHolder.getBoundingClientRect(); confetti(90, r.left + r.width / 2, r.top + 60); }, 1800);
 }
 
-downloadBtn.addEventListener("click", () => {
-  if (!lastCanvas) return;
-  try {
-    const a = document.createElement("a");
-    a.download = `our-photobooth-${Date.now()}.png`;
-    a.href = lastCanvas.toDataURL("image/png");
-    a.click();
-  } catch (e) { alert("Open the site with Live Server to save the strip ♡"); }
+/* strip ↔ wallpaper switch */
+function setOut(k) {
+  outKind = k;
+  document.querySelectorAll("#outSwitch .chip").forEach((b) => b.classList.toggle("active", b.dataset.o === k));
+  downloadBtn.textContent = k === "wall" ? "⬇ save wallpaper" : "⬇ save strip";
+  if (raw.length === 4) renderOut(false);
+  else stripHolder.innerHTML = `<p class="strip-empty">your ${k === "wall" ? "wallpaper" : "strip"} will print here ↓</p>`;
+}
+document.querySelectorAll("#outSwitch .chip").forEach((b) => b.addEventListener("click", () => setOut(b.dataset.o)));
+
+/* save: on phones this opens the share sheet → "Save Image" puts it in Photos */
+downloadBtn.addEventListener("click", async () => {
+  if (!lastBlob) return;
+  const name = `${outKind === "wall" ? "our-wallpaper" : "our-photobooth"}-${Date.now()}.jpg`;
+  const file = new File([lastBlob], name, { type: "image/jpeg" });
+  if (matchMedia("(pointer: coarse)").matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; }
+    catch (e) { if (e && e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(lastBlob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 });
 retakeBtn.addEventListener("click", () => {
-  shots = []; lastCanvas = null;
-  stripHolder.innerHTML = '<p class="strip-empty">your strip will print here ↓</p>';
+  raw = []; remoteHi = []; lastBlob = null;
+  stripHolder.innerHTML = `<p class="strip-empty">your ${outKind === "wall" ? "wallpaper" : "strip"} will print here ↓</p>`;
   dots.forEach((d) => d.classList.remove("done"));
   downloadBtn.disabled = true; retakeBtn.disabled = true;
   if (lastSource === "cam" && stream) shootBtn.focus();
@@ -730,7 +875,8 @@ function attachConn(c) {
   c.on("open", () => { setStatus("connected 💞 waiting for video…", "wait"); });
   c.on("data", (d) => {
     if (d && d.type === "start" && !busy) runShoot();
-    else if (d && d.type === "face") Props.onRemote(d);   // their face points + props
+    else if (d && d.type === "face") Props.onRemote(d);
+    else if (d && d.type === "shot") onRemoteShot(d);      // their sharp photo for the strip   // their face points + props
   });
   c.on("close", onLost);
   c.on("error", () => {});

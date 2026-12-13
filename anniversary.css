@@ -302,6 +302,11 @@ section{padding:6.5rem 1.5rem;position:relative;scroll-margin-top:60px}
 .strip-empty{font-family:var(--hand);font-size:1.5rem;color:var(--cocoa-2);opacity:.7;margin-top:45%}
 .strip-holder img{width:88%;margin-top:4px;box-shadow:0 14px 28px rgba(47,33,27,.25);animation:print 2.2s cubic-bezier(.3,.7,.4,1) both}
 @keyframes print{from{transform:translateY(-100%)}to{transform:none}}
+.strip-holder img.wall{width:82%;border-radius:18px}
+.out-switch{display:flex;gap:.3rem;padding:.3rem;background:#fffdf8;border:2px solid var(--cocoa);border-radius:999px}
+.out-switch .chip{border:none;color:var(--cocoa);font-size:.82rem;padding:.45rem .9rem}
+.out-switch .chip:hover{background:var(--paper-2)}
+.out-switch .chip.active{background:var(--cocoa);color:var(--paper)}
 .out-actions{display:flex;gap:.8rem;flex-wrap:wrap;justify-content:center}
 
 /* ============ GAMES ============ */
